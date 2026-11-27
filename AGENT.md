@@ -24,6 +24,19 @@ This repository is an aiogram template for private Telegram menus, localized use
 4. Use the update's injected user context and existing callback response. Mark privileged handlers with the admin flag. Keep private user data in private-chat handlers.
 5. Put database statements in a repository. Use one transaction for related writes, use database conflict handling for races, and add a regression test for observable behavior.
 
+### Add a nested menu or language
+
+For a nested menu, give its screen and actions entries in `menus/callbacks.py`. Build the
+screen with `menus.page(language, *entries, parent=Action.PARENT)` so Back returns to
+the parent. Use `admin_callback` for privileged menu actions. Data Controls shows the
+complete pattern.
+
+For a language, copy `lang/en.json` to a Babel-supported locale filename such as `de.json`.
+Set the matching `_meta.code`, localized names, flag, and RTL flag. Preserve named placeholders.
+The language picker discovers the file automatically. Use Admin → Reload languages to validate
+and load it while the bot is running. For new menu copy, use `I18nService.markdown` with paired
+asterisks for bold and `I18nService.get` for button text or callback alerts.
+
 ## Work with state and storage
 
 - Use FSM state for short-lived input and store durable records in the database. Bind confirmation buttons to a specific draft ID.

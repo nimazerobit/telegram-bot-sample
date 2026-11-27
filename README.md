@@ -37,7 +37,8 @@ Environment variables override `.env`. Relative database, catalog, and log paths
 | `BOT_TOKEN` | Required | BotFather token |
 | `DATABASE_URL` | `sqlite+aiosqlite:///bot.db` | SQLite file or `postgresql+asyncpg://…` connection |
 | `LANG_DIR` | `lang` | Translation catalog directory |
-| `TIMEZONE` | `UTC` | IANA timezone for date display |
+| `TIMEZONE` | `UTC` | IANA timezone name, for example `Asia/Tehran` or `Europe/Berlin` |
+| `BOT_COMMANDS` | `start,help,profile,settings,language,cancel` | Comma-separated commands published to Telegram on startup |
 | `ADMIN_IDS` | Empty | Optional Telegram ID allowlist |
 | `LOG_LEVEL` | `INFO` | Minimum log level |
 | `LOG_FORMAT` | `text` | Set to `json` for structured log ingestion |
@@ -47,6 +48,27 @@ Environment variables override `.env`. Relative database, catalog, and log paths
 | `ACTIVITY_INTERVAL_SECONDS` | `300` | Minimum interval between routine last-active writes |
 
 ## Logs and database
+
+`TIMEZONE` accepts IANA names such as `UTC`, `Asia/Tehran`, and `America/New_York`.
+Use a named zone for historical and daylight-saving rules. Display dates change with this
+setting. Stored timestamps and export columns ending in `_utc` remain in UTC.
+
+Set `BOT_COMMANDS=start,help,profile,language` to choose the items and order in Telegram's
+private command menu. A leading slash is optional and an empty value clears the menu.
+The setting controls discovery. Handler permissions and manually typed commands still apply.
+
+### Admin tools
+
+- **Ping** shows how long it takes this process to resolve and open a TCP connection to
+  `api.telegram.org:443`, with a two-second timeout.
+- **Reload languages** validates the JSON catalogs and replaces the live translations together.
+  A failed load keeps the previous catalogs active. Command descriptions are published at startup.
+- **Registration alerts** are opt-in per admin and persist across restarts. They include
+  the new user's ID, full Telegram display name, username when present, and localized join time.
+- **Data Controls** sends exports in the requesting admin's private chat. SQLite export uses an
+  online snapshot. PostgreSQL export requires a compatible `pg_dump` on `PATH` and produces
+  a `.dump` archive. CSV and XLSX contain stored user records. Import the CSV's ID column as
+  text in Excel to retain every digit.
 
 Logs go to stderr and optionally to the configured rotating file. Update logs include the Telegram update ID and duration. Moderation logs include operator and target IDs for auditing. Tokens, database passwords, and SQL bound values are hidden. Use `LOG_LEVEL=DEBUG` to see individual update timings.
 

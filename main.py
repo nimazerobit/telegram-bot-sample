@@ -17,6 +17,7 @@ from middlewares.observability import PollingReadinessMiddleware, UpdateLoggingM
 from middlewares.user_context import UserContextMiddleware
 from services.commands import configure_commands
 from services.i18n import I18nService
+from services.registration_alerts import RegistrationAlerts
 from services.user_service import UserService
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,8 @@ def build_dispatcher(settings: Settings, database: Database, i18n: I18nService) 
         events_isolation=ActiveEventIsolation(),
         settings=settings,
         users=users,
+        database=database,
+        registration_alerts=RegistrationAlerts(database, settings.admin_ids),
         i18n=i18n,
         menus=Menus(i18n),
         feedback=FeedbackRepository(database.sessions, dialect),
@@ -59,7 +62,7 @@ async def main(settings: Settings) -> None:
             webhook = await bot.get_webhook_info()
             if webhook.url:
                 raise RuntimeError("A webhook is active. Remove it before starting long polling.")
-            await configure_commands(bot, i18n)
+            await configure_commands(bot, i18n, settings.commands)
             logger.info(
                 "Bot ready",
                 extra={"fields": {"bot_id": identity.id, "username": identity.username}},

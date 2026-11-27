@@ -11,6 +11,8 @@ from sqlalchemy.exc import ArgumentError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MAX_TELEGRAM_ID = (1 << 52) - 1
+DEFAULT_COMMANDS = ("start", "help", "profile", "settings", "language", "cancel")
+SUPPORTED_COMMANDS = frozenset((*DEFAULT_COMMANDS, "admin"))
 DEFAULT_DATABASE_URL = "sqlite+aiosqlite:///bot.db"
 
 
@@ -48,6 +50,7 @@ class Settings:
     lang_dir: Path = PROJECT_ROOT / "lang"
     timezone: ZoneInfo = field(default_factory=lambda: ZoneInfo("UTC"))
     admin_ids: frozenset[int] = frozenset()
+    commands: tuple[str, ...] = DEFAULT_COMMANDS
     log_level: str = "INFO"
     log_format: str = "text"
     log_file: Path | None = None
@@ -77,12 +80,27 @@ class Settings:
         if log_format not in {"text", "json"}:
             raise ValueError("LOG_FORMAT must be text or json")
         log_file = get("LOG_FILE")
+        raw_commands = values.get("BOT_COMMANDS")
+        commands = (
+            DEFAULT_COMMANDS
+            if raw_commands is None
+            else tuple(
+                dict.fromkeys(
+                    part.strip().removeprefix("/")
+                    for part in raw_commands.split(",")
+                    if part.strip()
+                )
+            )
+        )
+        if unknown := set(commands) - SUPPORTED_COMMANDS:
+            raise ValueError(f"Unknown BOT_COMMANDS entries: {', '.join(sorted(unknown))}")
         return cls(
             bot_token=token,
             database_url=_database_url(get("DATABASE_URL", DEFAULT_DATABASE_URL)),
             lang_dir=_project_path(get("LANG_DIR", "lang")),
             timezone=ZoneInfo(get("TIMEZONE", "UTC")),
             admin_ids=admin_ids,
+            commands=commands,
             log_level=log_level,
             log_format=log_format,
             log_file=_project_path(log_file) if log_file else None,

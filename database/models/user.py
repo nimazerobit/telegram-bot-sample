@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, false, func
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Integer, String, Table, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -9,6 +9,13 @@ class Base(DeclarativeBase):
 
 
 TELEGRAM_ID_TYPE = BigInteger().with_variant(Integer(), "sqlite")
+
+
+registration_alerts = Table(
+    "registration_alerts",
+    Base.metadata,
+    Column("admin_id", TELEGRAM_ID_TYPE, primary_key=True, autoincrement=False),
+)
 
 
 class User(Base):

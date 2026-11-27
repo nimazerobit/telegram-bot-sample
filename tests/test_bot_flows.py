@@ -117,7 +117,7 @@ async def test_all_main_buttons_dispatch(chat):
         "menu:profile": "Profile",
         "menu:settings": "Settings",
         "menu:help": "Open the main menu",
-        "menu:about": "Zero Bit",
+        "menu:about": chat.dispatcher["i18n"].markdown("about_text", "en"),
     }
     assert callbacks(welcome) == list(entries)
     for callback, expected in entries.items():
@@ -244,3 +244,24 @@ async def test_polling_readiness_is_logged_once(chat, caplog):
     await chat.bot(GetUpdates())
     await chat.bot(GetUpdates())
     assert caplog.messages.count("Telegram polling confirmed") == 1
+
+
+async def test_admin_alert_preference_and_export_permissions(chat):
+    await chat.tap("onboard:en", 100)
+    await chat.tap("menu:alert_on", 100)
+    calls = await chat.tap("onboard:en", 200)
+    assert calls[-1].chat_id == 100
+    assert "New registration" in calls[-1].text and "Test User" in calls[-1].text
+    denied = await chat.tap("menu:export_csv", 200)
+    assert len(denied) == 1 and denied[0].show_alert
+    page = (await chat.tap("menu:data_controls", 100))[-1]
+    assert callbacks(page) == [
+        "menu:export_database",
+        "menu:export_csv",
+        "menu:export_xlsx",
+        "menu:admin",
+    ]
+    document = (await chat.tap("menu:export_csv", 100))[-1]
+    assert document.document.filename == "users.csv" and document.protect_content
+    await chat.tap("menu:alert_off", 100)
+    assert len(await chat.tap("onboard:en", 300)) == 2

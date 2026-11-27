@@ -8,14 +8,15 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from config.settings import MAX_TELEGRAM_ID, Settings
+from handlers.admin_tools import ADMIN_ONLY, admin_callback, register_tools
 from menus.callbacks import Action, MenuCallback
 from menus.layout import Menus
 from menus.response import CallbackResponse, show_menu
 from middlewares.user_context import UserContext
+from services.registration_alerts import RegistrationAlerts
 from services.user_service import UserService
 
 logger = logging.getLogger(__name__)
-ADMIN_ONLY = {"admin": True}
 
 
 class AdminFlow(StatesGroup):
@@ -28,6 +29,7 @@ async def admin_handler(
     context: UserContext,
     menus: Menus,
     users: UserService,
+    registration_alerts: RegistrationAlerts,
     response: CallbackResponse | None = None,
 ) -> None:
     await state.clear()
@@ -51,8 +53,18 @@ async def admin_handler(
         total=i18n.isolate(i18n.number(counts.total(), language), language),
         counts="\n".join(lines),
     )
+    enabled = await registration_alerts.enabled(event.from_user.id)
+    toggle = (
+        ("alerts_turn_off", Action.ALERT_OFF) if enabled else ("alerts_turn_on", Action.ALERT_ON)
+    )
     markup = menus.page(
-        language, ("admin_block", Action.ADMIN_BLOCK), ("admin_unblock", Action.ADMIN_UNBLOCK)
+        language,
+        ("admin_block", Action.ADMIN_BLOCK),
+        ("admin_unblock", Action.ADMIN_UNBLOCK),
+        ("admin_ping", Action.PING),
+        ("admin_reload", Action.RELOAD_LANGUAGES),
+        toggle,
+        ("data_controls", Action.DATA_CONTROLS),
     )
     await show_menu(event, text, markup, response)
 
@@ -119,14 +131,9 @@ async def moderate_user(
 def create_router() -> Router:
     router = Router(name="admin")
     router.message.register(admin_handler, Command("admin"), flags=ADMIN_ONLY.copy())
-    router.callback_query.register(
-        admin_handler, MenuCallback.filter(F.action == Action.ADMIN), flags=ADMIN_ONLY.copy()
-    )
-    router.callback_query.register(
-        open_moderation,
-        MenuCallback.filter(F.action.in_({Action.ADMIN_BLOCK, Action.ADMIN_UNBLOCK})),
-        flags=ADMIN_ONLY.copy(),
-    )
+    admin_callback(router, admin_handler, Action.ADMIN)
+    admin_callback(router, open_moderation, Action.ADMIN_BLOCK, Action.ADMIN_UNBLOCK)
+    register_tools(router)
     router.message.register(
         moderate_user, AdminFlow.target, F.text & ~F.text.startswith("/"), flags=ADMIN_ONLY.copy()
     )

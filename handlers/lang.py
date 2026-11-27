@@ -7,6 +7,7 @@ from menus.callbacks import Action, LanguageCallback, MenuCallback, OnboardingCa
 from menus.layout import Menus
 from menus.response import CallbackResponse, show_menu
 from middlewares.user_context import UserContext
+from services.registration_alerts import RegistrationAlerts
 from services.user_service import UserService
 
 
@@ -91,6 +92,7 @@ async def choose_first_language(
     menus: Menus,
     users: UserService,
     response: CallbackResponse,
+    registration_alerts: RegistrationAlerts,
 ) -> None:
     i18n = menus.i18n
     code = callback_data.code
@@ -106,7 +108,11 @@ async def choose_first_language(
     text = i18n.markdown("start_welcome", language, first_name=name)
     if created:
         text = i18n.markdown("register_success", language) + "\n\n" + text
-    await response.edit(text, menus.main(language, admin=context.is_admin))
+    try:
+        await response.edit(text, menus.main(language, admin=context.is_admin))
+    finally:
+        if created:
+            await registration_alerts.notify(callback.bot, sender, user, i18n)
 
 
 def create_router() -> Router:

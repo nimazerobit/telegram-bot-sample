@@ -68,3 +68,15 @@ def test_logging_includes_correlation_and_redacts_secrets(style):
     assert "update_id" in output and "42" in output
     if style == "json":
         assert json.loads(output)["fields"]["update_id"] == 42
+
+
+async def test_reload_keeps_live_catalog_when_validation_fails(tmp_path):
+    write_catalog(tmp_path, "en", {"hello": "Hi {name}"})
+    i18n = I18nService(tmp_path, "en", ZoneInfo("UTC"))
+    write_catalog(tmp_path, "en", {"hello": "Welcome {name}"})
+    await i18n.reload()
+    assert i18n.get("hello", "en", name="Sara") == "Welcome Sara"
+    write_catalog(tmp_path, "en", {"hello": "Wrong {person}"})
+    with pytest.raises(ValueError, match="placeholders"):
+        await i18n.reload()
+    assert i18n.get("hello", "en", name="Sara") == "Welcome Sara"

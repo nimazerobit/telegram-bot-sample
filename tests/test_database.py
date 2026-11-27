@@ -43,7 +43,7 @@ async def test_upgrade_an_unversioned_database(settings, tmp_path):
             await require_current_schema(database)
         await upgrade(database)
         await upgrade(database)
-        assert await current(database) == ("0002_template",)
+        assert await current(database) == ("0003_registration_alerts",)
         await require_current_schema(database)
         repository = UserRepository(database.sessions, "sqlite")
         user = await repository.get_by_id(LARGE_ID)

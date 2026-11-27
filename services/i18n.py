@@ -1,5 +1,6 @@
 """Load and validate translation catalogs once at startup."""
 
+import asyncio
 import json
 import logging
 import re
@@ -75,6 +76,8 @@ def _load_catalog(path: Path) -> Catalog:
 
 class I18nService:
     def __init__(self, directory: Path, default_language: str, timezone: ZoneInfo) -> None:
+        self.directory = directory
+        self._reload_lock = asyncio.Lock()
         self.default_language = default_language
         self.timezone = timezone
         self._catalogs = {
@@ -96,6 +99,17 @@ class I18nService:
                     "Catalog uses default translations",
                     extra={"fields": {"locale": code, "missing": sorted(missing)}},
                 )
+
+    async def reload(self) -> None:
+        async with self._reload_lock:
+            replacement = await asyncio.to_thread(
+                I18nService, self.directory, self.default_language, self.timezone
+            )
+            current = self._catalogs[self.default_language].fields
+            updated = replacement._catalogs[self.default_language].fields
+            if any(updated.get(key) != fields for key, fields in current.items()):
+                raise ValueError("The fallback catalog removed a key or changed its placeholders")
+            self._catalogs = replacement._catalogs
 
     def languages(self) -> tuple[str, ...]:
         return tuple(self._catalogs)
