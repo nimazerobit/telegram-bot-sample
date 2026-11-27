@@ -63,7 +63,9 @@ In the bot’s private chat, reply to the message you want to send with `/broadc
 for all registered, unblocked users or `/broadcast 123,456` for specific users.
 The bot copies the replied-to message without the original sender attribution.
 Message text and captions are preserved. Broadcasts run one at a time in the
-background, and the bot reports delivery counts when finished. Stopping the bot
+background, with up to six concurrent API requests paced at 25 send attempts
+per second. A Telegram flood-control response pauses new broadcast sends across
+all workers. The bot reports delivery counts when finished. Stopping the bot
 interrupts the active broadcast. Add `broadcast` to `BOT_COMMANDS` if you want it
 listed in Telegram’s private command menu.
 

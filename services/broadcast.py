@@ -14,8 +14,26 @@ from database.models import User
 from services.i18n import I18nService
 
 logger = logging.getLogger(__name__)
-SEND_INTERVAL = 0.06
+SEND_INTERVAL = 1 / 25
+WORKER_COUNT = 6
 BATCH_SIZE = 250
+
+
+class BroadcastRateLimiter:
+    def __init__(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.lock = asyncio.Lock()
+        self.next_send = 0.0
+
+    async def acquire(self) -> None:
+        async with self.lock:
+            # A RetryAfter can extend the deadline while this task sleeps.
+            while (delay := self.next_send - self.loop.time()) > 0:  # noqa: ASYNC110
+                await asyncio.sleep(delay)
+            self.next_send = self.loop.time() + SEND_INTERVAL
+
+    def pause(self, seconds: float) -> None:
+        self.next_send = max(self.next_send, self.loop.time() + seconds)
 
 
 class Broadcast:
@@ -56,12 +74,13 @@ class Broadcast:
             cursor = batch[-1]
 
     @staticmethod
-    async def _copy(source: Message, user_id: int) -> bool:
+    async def _copy(source: Message, user_id: int, limiter: BroadcastRateLimiter) -> bool:
         for _ in range(3):
+            await limiter.acquire()
             try:
                 await source.copy_to(user_id)
             except TelegramRetryAfter as exc:
-                await asyncio.sleep(exc.retry_after)
+                limiter.pause(exc.retry_after)
             except TelegramAPIError:
                 return False
             else:
@@ -72,15 +91,27 @@ class Broadcast:
         self, command: Message, source: Message, ids: tuple[int, ...], language: str
     ) -> None:
         sent = failed = 0
-        try:
-            # A failed acknowledgement must not start deliveries.
-            await command.answer(self.i18n.get("broadcast_started", language))
-            async for user_id in self._recipients(ids):
-                if await self._copy(source, user_id):
+        limiter = BroadcastRateLimiter()
+        pending: asyncio.Queue[int | None] = asyncio.Queue(maxsize=2 * WORKER_COUNT)
+
+        async def send() -> None:
+            nonlocal sent, failed
+            while (user_id := await pending.get()) is not None:
+                if await self._copy(source, user_id, limiter):
                     sent += 1
                 else:
                     failed += 1
-                await asyncio.sleep(SEND_INTERVAL)
+
+        try:
+            # A failed acknowledgement must not start deliveries.
+            await command.answer(self.i18n.get("broadcast_started", language))
+            async with asyncio.TaskGroup() as workers:
+                for _ in range(WORKER_COUNT):
+                    workers.create_task(send())
+                async for user_id in self._recipients(ids):
+                    await pending.put(user_id)
+                for _ in range(WORKER_COUNT):
+                    await pending.put(None)
             key = "broadcast_done"
         except Exception:
             logger.exception("Broadcast stopped unexpectedly")
