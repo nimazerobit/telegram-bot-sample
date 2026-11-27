@@ -5,6 +5,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import (
     AnswerCallbackQuery,
     CopyMessage,
+    EditMessageReplyMarkup,
     EditMessageText,
     GetUpdates,
     SendMessage,
@@ -68,8 +69,10 @@ class Chat:
     async def send(self, text, user_id=200, *, group=False):
         return await self.update(message=self.message(user_id, text, group=group))
 
-    async def tap(self, data, user_id=200, *, group=False, inaccessible=False):
+    async def tap(self, data, user_id=200, *, group=False, inaccessible=False, markup=None):
         message = self.message(user_id, "Previous menu", group=group)
+        if markup is not None:
+            message["reply_markup"] = markup.model_dump(exclude_none=True)
         if inaccessible:
             message["date"] = 0
         return await self.update(
@@ -249,7 +252,20 @@ async def test_polling_readiness_is_logged_once(chat, caplog):
 
 async def test_admin_alert_preference_and_export_permissions(chat):
     await chat.tap("onboard:en", 100)
-    await chat.tap("menu:alert_on", 100)
+    admin_menu = (await chat.tap("menu:admin", 100))[-1].reply_markup
+    changes = await chat.tap("menu:alert_on", 100, markup=admin_menu)
+    assert [type(call) for call in changes] == [AnswerCallbackQuery, EditMessageReplyMarkup]
+    enabled_menu = changes[-1].reply_markup
+    changed_rows = [
+        (before, after)
+        for before, after in zip(
+            admin_menu.inline_keyboard, enabled_menu.inline_keyboard, strict=True
+        )
+        if [button.model_dump(exclude_none=True) for button in before]
+        != [button.model_dump(exclude_none=True) for button in after]
+    ]
+    [(off, on)] = changed_rows
+    assert off[0].text.startswith("🔴") and on[0].text.startswith("🟢")
     calls = await chat.tap("onboard:en", 200)
     assert calls[-1].chat_id == 100
     assert "New registration" in calls[-1].text and "Test User" in calls[-1].text
@@ -264,7 +280,10 @@ async def test_admin_alert_preference_and_export_permissions(chat):
     ]
     document = (await chat.tap("menu:export_csv", 100))[-1]
     assert document.document.filename == "users.csv" and document.protect_content
-    await chat.tap("menu:alert_off", 100)
+    changes = await chat.tap("menu:alert_off", 100, markup=enabled_menu)
+    assert changes[-1].reply_markup.model_dump(exclude_none=True) == admin_menu.model_dump(
+        exclude_none=True
+    )
     assert len(await chat.tap("onboard:en", 300)) == 2
 
 

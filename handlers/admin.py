@@ -8,7 +8,12 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from config.settings import MAX_TELEGRAM_ID, Settings
-from handlers.admin_tools import ADMIN_ONLY, admin_callback, register_tools
+from handlers.admin_tools import (
+    ADMIN_ONLY,
+    admin_callback,
+    register_tools,
+    registration_alert_entry,
+)
 from menus.callbacks import Action, MenuCallback
 from menus.layout import Menus
 from menus.response import CallbackResponse, show_menu
@@ -54,16 +59,13 @@ async def admin_handler(
         counts="\n".join(lines),
     )
     enabled = await registration_alerts.enabled(event.from_user.id)
-    toggle = (
-        ("alerts_turn_off", Action.ALERT_OFF) if enabled else ("alerts_turn_on", Action.ALERT_ON)
-    )
     markup = menus.page(
         language,
         ("admin_block", Action.ADMIN_BLOCK),
         ("admin_unblock", Action.ADMIN_UNBLOCK),
         ("admin_ping", Action.PING),
         ("admin_reload", Action.RELOAD_LANGUAGES),
-        toggle,
+        registration_alert_entry(enabled),
         ("data_controls", Action.DATA_CONTROLS),
     )
     await show_menu(event, text, markup, response)

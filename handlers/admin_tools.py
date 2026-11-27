@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramAPIError
-from aiogram.types import CallbackQuery, FSInputFile
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message
 
 from database.db import Database
 from menus.callbacks import Action, MenuCallback
@@ -63,6 +63,10 @@ async def reload_languages(
     await response.answer(text, alert=True)
 
 
+def registration_alert_entry(enabled: bool) -> tuple[str, Action]:
+    return ("alerts_turn_off", Action.ALERT_OFF) if enabled else ("alerts_turn_on", Action.ALERT_ON)
+
+
 async def registration_preference(
     callback: CallbackQuery,
     callback_data: MenuCallback,
@@ -71,13 +75,28 @@ async def registration_preference(
     context: UserContext,
     response: CallbackResponse,
 ) -> None:
-    enabled = callback_data.action == Action.ALERT_ON
-    await registration_alerts.set_enabled(callback.from_user.id, enabled)
     language = context.language
-    key = "alerts_enabled" if enabled else "alerts_disabled"
-    await response.edit(
-        menus.i18n.markdown(key, language), menus.page(language, parent=Action.ADMIN)
-    )
+    message = callback.message
+    markup = message.reply_markup if isinstance(message, Message) else None
+    if markup is None or not any(
+        button.callback_data == callback.data for row in markup.inline_keyboard for button in row
+    ):
+        await response.answer(menus.i18n.get("button_expired", language), alert=True)
+        return
+
+    enabled = callback_data.action == Action.ALERT_ON
+    replacement = menus.button(language, *registration_alert_entry(enabled))
+    keyboard = [
+        [replacement if button.callback_data == callback.data else button for button in row]
+        for row in markup.inline_keyboard
+    ]
+    await registration_alerts.set_enabled(callback.from_user.id, enabled)
+    await response.answer()
+    try:
+        await message.edit_reply_markup(reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard))
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in exc.message.lower():
+            raise
 
 
 async def data_controls(
