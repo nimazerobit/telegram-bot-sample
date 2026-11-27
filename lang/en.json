@@ -76,5 +76,12 @@
   "export_xlsx": "Export users as XLSX",
   "export_preparing": "Preparing export",
   "export_failed": "Export failed. Check the application log.",
-  "export_too_large": "The export exceeds the bot upload limit."
+  "export_too_large": "The export exceeds the bot upload limit.",
+  "command_broadcast": "Copy a replied-to message to users",
+  "broadcast_usage": "Reply to a message with /broadcast for everyone, or /broadcast 123,456 for selected users.",
+  "broadcast_invalid_ids": "Enter up to {limit} valid Telegram user IDs separated by commas.",
+  "broadcast_started": "Broadcast started in the background.",
+  "broadcast_busy": "A broadcast is already running.",
+  "broadcast_done": "Broadcast complete. Sent: {sent}. Failed: {failed}. Skipped: {skipped}.",
+  "broadcast_interrupted": "Broadcast interrupted. Sent: {sent}. Failed: {failed}. Unsent or skipped targets: {skipped}."
 }

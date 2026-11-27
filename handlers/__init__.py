@@ -3,7 +3,7 @@ from aiogram.enums import ChatType
 from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, Message
 
-from handlers import about, admin, feedback, lang, profile, start
+from handlers import about, admin, broadcast, feedback, lang, profile, start
 from menus.response import CallbackResponse, private_callback
 from middlewares.user_context import UserContext, UserContextMiddleware
 from services.i18n import I18nService
@@ -43,6 +43,7 @@ def setup_routers(user_context: UserContextMiddleware) -> Router:
         lang.create_router(),
         about.create_router(),
         admin.create_router(),
+        broadcast.create_router(),
         feedback.create_router(),
     )
     private_fallback = Router(name="private_fallback")

@@ -76,5 +76,12 @@
   "export_xlsx": "خروجی XLSX کاربران",
   "export_preparing": "در حال آماده‌سازی فایل",
   "export_failed": "ساخت فایل انجام نشد. گزارش برنامه را بررسی کنید.",
-  "export_too_large": "فایل از محدودیت ارسال ربات بزرگ‌تر است."
+  "export_too_large": "فایل از محدودیت ارسال ربات بزرگ‌تر است.",
+  "command_broadcast": "ارسال پیام پاسخ‌داده‌شده به کاربران",
+  "broadcast_usage": "در پاسخ به پیام، برای همه /broadcast و برای کاربران انتخابی /broadcast 123,456 را بفرستید.",
+  "broadcast_invalid_ids": "حداکثر {limit} شناسه معتبر تلگرام را با ویرگول جدا کنید.",
+  "broadcast_started": "ارسال همگانی در پس‌زمینه آغاز شد.",
+  "broadcast_busy": "یک ارسال همگانی در حال اجراست.",
+  "broadcast_done": "ارسال پایان یافت. موفق: {sent}، ناموفق: {failed}، ردشده: {skipped}.",
+  "broadcast_interrupted": "ارسال متوقف شد. موفق: {sent}، ناموفق: {failed}، ارسال‌نشده یا ردشده: {skipped}."
 }

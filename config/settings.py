@@ -12,7 +12,7 @@ from sqlalchemy.exc import ArgumentError
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MAX_TELEGRAM_ID = (1 << 52) - 1
 DEFAULT_COMMANDS = ("start", "help", "profile", "settings", "language", "cancel")
-SUPPORTED_COMMANDS = frozenset((*DEFAULT_COMMANDS, "admin"))
+SUPPORTED_COMMANDS = frozenset((*DEFAULT_COMMANDS, "admin", "broadcast"))
 DEFAULT_DATABASE_URL = "sqlite+aiosqlite:///bot.db"
 
 

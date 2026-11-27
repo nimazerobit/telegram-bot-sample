@@ -4,6 +4,7 @@ from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import (
     AnswerCallbackQuery,
+    CopyMessage,
     EditMessageText,
     GetUpdates,
     SendMessage,
@@ -265,3 +266,26 @@ async def test_admin_alert_preference_and_export_permissions(chat):
     assert document.document.filename == "users.csv" and document.protect_content
     await chat.tap("menu:alert_off", 100)
     assert len(await chat.tap("onboard:en", 300)) == 2
+
+
+async def test_broadcast_copies_reply_in_background_and_checks_admin(chat):
+    for user_id in (100, 200, 300):
+        await chat.tap("onboard:en", user_id)
+    await chat.dispatcher["users"].set_blocked(300, True)
+    denied = await chat.send("/broadcast", 200)
+    assert "requires admin access" in denied[0].text
+    assert "Reply to a message" in (await chat.send("/broadcast", 100))[0].text
+
+    source = chat.message(100, "Announcement")
+    source["message_id"] = 50
+    command = chat.message(100, "/broadcast 200,200,300,999")
+    command["reply_to_message"] = source
+    await chat.update(message=command)
+    task = chat.dispatcher["broadcast"].task
+    assert task is not None
+    await task
+    copies = [call for call in chat.session.calls if isinstance(call, CopyMessage)]
+    assert [(copy.chat_id, copy.from_chat_id, copy.message_id) for copy in copies] == [
+        (200, 100, 50)
+    ]
+    assert "Sent: 1. Failed: 0. Skipped: 2." in chat.session.calls[-1].text

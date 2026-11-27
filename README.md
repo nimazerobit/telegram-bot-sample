@@ -59,6 +59,14 @@ The setting controls discovery. Handler permissions and manually typed commands 
 
 ### Admin tools
 
+In the bot’s private chat, reply to the message you want to send with `/broadcast`
+for all registered, unblocked users or `/broadcast 123,456` for specific users.
+The bot copies the replied-to message without the original sender attribution.
+Message text and captions are preserved. Broadcasts run one at a time in the
+background, and the bot reports delivery counts when finished. Stopping the bot
+interrupts the active broadcast. Add `broadcast` to `BOT_COMMANDS` if you want it
+listed in Telegram’s private command menu.
+
 - **Ping** shows how long it takes this process to resolve and open a TCP connection to
   `api.telegram.org:443`, with a two-second timeout.
 - **Reload languages** validates the JSON catalogs and replaces the live translations together.

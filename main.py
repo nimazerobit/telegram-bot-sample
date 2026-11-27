@@ -15,6 +15,7 @@ from menus.response import CallbackMiddleware
 from middlewares.fsm import ActiveEventIsolation, SparseMemoryStorage
 from middlewares.observability import PollingReadinessMiddleware, UpdateLoggingMiddleware
 from middlewares.user_context import UserContextMiddleware
+from services.broadcast import Broadcast
 from services.commands import configure_commands
 from services.i18n import I18nService
 from services.registration_alerts import RegistrationAlerts
@@ -28,17 +29,20 @@ def build_dispatcher(settings: Settings, database: Database, i18n: I18nService) 
     users = UserService(
         UserRepository(database.sessions, dialect), settings.activity_interval_seconds
     )
+    broadcast = Broadcast(database, i18n)
     dispatcher = Dispatcher(
         storage=SparseMemoryStorage(),
         events_isolation=ActiveEventIsolation(),
         settings=settings,
         users=users,
         database=database,
+        broadcast=broadcast,
         registration_alerts=RegistrationAlerts(database, settings.admin_ids),
         i18n=i18n,
         menus=Menus(i18n),
         feedback=FeedbackRepository(database.sessions, dialect),
     )
+    dispatcher.shutdown.register(broadcast.close)
     dispatcher.update.outer_middleware(UpdateLoggingMiddleware(i18n, settings.slow_update_ms))
     dispatcher.callback_query.outer_middleware(CallbackMiddleware())
     dispatcher.include_router(setup_routers(UserContextMiddleware(users, i18n, settings.admin_ids)))
