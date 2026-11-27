@@ -4,7 +4,7 @@ import asyncio
 import csv
 import os
 import sqlite3
-from contextlib import aclosing, closing
+from contextlib import aclosing, closing, suppress
 from pathlib import Path
 
 from sqlalchemy import select
@@ -75,7 +75,7 @@ async def export_database(database: Database, folder: Path) -> Path:
     return target
 
 
-async def _user_rows(database: Database):
+async def _user_batches(database: Database):
     async with database.sessions() as session:
         query = (
             select(
@@ -97,16 +97,8 @@ async def _user_rows(database: Database):
         )
         result = await session.stream(query)
         try:
-            async for telegram_id, name, username, language, joined, seen, blocked in result:
-                yield (
-                    str(telegram_id),
-                    name,
-                    username or "",
-                    language,
-                    joined.isoformat() + "Z",
-                    seen.isoformat() + "Z",
-                    str(int(blocked)),
-                )
+            async for batch in result.partitions():
+                yield batch
         finally:
             await result.close()
 
@@ -119,11 +111,45 @@ def _csv_cell(value: str) -> str:
     )
 
 
+def _cells(row) -> tuple[str, ...]:
+    telegram_id, name, username, language, joined, seen, blocked = row
+    return (
+        str(telegram_id),
+        name,
+        username or "",
+        language,
+        joined.isoformat() + "Z",
+        seen.isoformat() + "Z",
+        str(int(blocked)),
+    )
+
+
+def _write_csv_batch(writer, batch) -> None:
+    writer.writerows(tuple(map(_csv_cell, _cells(row))) for row in batch)
+
+
+def _write_xlsx_batch(sheet, index: int, batch) -> None:
+    for offset, row in enumerate(batch, start=index):
+        if sheet.write_row(offset, 0, _cells(row)) < 0:
+            raise ValueError("User export exceeds the worksheet row limit")
+
+
+async def _export_io(function, *args):
+    """Finish any in-flight file operation before the caller closes its files."""
+    operation = asyncio.create_task(asyncio.to_thread(function, *args))
+    try:
+        return await asyncio.shield(operation)
+    except asyncio.CancelledError:
+        with suppress(Exception):
+            await operation
+        raise
+
+
 async def export_users(database: Database, folder: Path, *, xlsx: bool) -> Path:
     target = folder / ("users.xlsx" if xlsx else "users.csv")
-    async with aclosing(_user_rows(database)) as rows:
+    async with aclosing(_user_batches(database)) as batches:
         if xlsx:
-            with Workbook(
+            workbook = Workbook(
                 str(target),
                 {
                     "constant_memory": True,
@@ -131,20 +157,24 @@ async def export_users(database: Database, folder: Path, *, xlsx: bool) -> Path:
                     "strings_to_formulas": False,
                     "strings_to_urls": False,
                 },
-            ) as workbook:
+            )
+            try:
                 sheet = workbook.add_worksheet("Users")
                 sheet.freeze_panes(1, 0)
                 sheet.set_column(0, 6, 24)
                 sheet.write_row(0, 0, HEADERS, workbook.add_format({"bold": True}))
                 index = 1
-                async for row in rows:
-                    if sheet.write_row(index, 0, row) < 0:
-                        raise ValueError("User export exceeds the worksheet row limit")
-                    index += 1
+                async for batch in batches:
+                    await _export_io(_write_xlsx_batch, sheet, index, batch)
+                    index += len(batch)
+            finally:
+                # Closing compresses and assembles the workbook and can take seconds.
+                await _export_io(workbook.close)
         else:
             with target.open("w", encoding="utf-8-sig", newline="") as file:
                 writer = csv.writer(file)
                 writer.writerow(HEADERS)
-                async for row in rows:
-                    writer.writerow(map(_csv_cell, row))
+                async for batch in batches:
+                    await _export_io(_write_csv_batch, writer, batch)
+                await _export_io(file.flush)
     return target

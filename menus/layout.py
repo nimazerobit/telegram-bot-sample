@@ -27,6 +27,7 @@ class Menus:
             text=self.i18n.get(key, language),
             callback_data=MenuCallback(action=action).pack(),
             style={
+                "back": "primary",
                 "admin_block": "danger",
                 "admin_unblock": "success",
                 "cancel": "danger",
@@ -83,7 +84,7 @@ class Menus:
                 text=self.i18n.get(key, language),
                 callback_data=FeedbackCallback(action=action, request_id=request_id).pack(),
                 style={
-                    FeedbackAction.BACK: None,
+                    FeedbackAction.BACK: "primary",
                     FeedbackAction.CANCEL: "danger",
                     FeedbackAction.SUBMIT: "success",
                 }[action],
